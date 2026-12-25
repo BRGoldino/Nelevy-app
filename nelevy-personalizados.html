@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1013"><title>Nelevy Personalizados</title>
+<style>
+:root{--bg:#0f1013;--c:#191b20;--c2:#22252c;--t:#f1f1ee;--m:#9a9da6;--or:#ff6a2b;--ok:#3ecf8e;--ye:#ffc24a;--r:#ff6b6b;--l:#2c3038}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:90px}
+header{padding:18px 16px 10px;max-width:720px;margin:auto}h1{font-size:1.35rem;margin:0}header small{color:var(--m)}
+main{max-width:720px;margin:auto;padding:0 14px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:14px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpis .card{margin:0}.kpis b{display:block;font-size:1.4rem}.kpis span,.m{color:var(--m);font-size:.83rem}
+h2{font-size:.95rem;margin:18px 2px 8px}
+.line{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tag{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--c2);white-space:nowrap}
+button,.b{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;padding:9px 14px;background:var(--c2);color:var(--t);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.pri{background:var(--or);color:#160a04}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.full{width:100%}
+input,select,textarea{width:100%;font:inherit;background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;padding:10px 12px;min-height:44px}
+label{display:block;color:var(--m);font-size:.82rem;margin:10px 0 4px}
+.tam{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--c);border-top:1px solid var(--l);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;color:var(--m);flex-direction:column;font-size:.75rem}nav button.on{color:var(--or);background:var(--c2)}
+dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(560px,94vw);max-height:90vh;padding:16px}dialog::backdrop{background:#000b}
+.bar{height:6px;border-radius:9px;background:var(--c2);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.vazio{text-align:center;color:var(--m);padding:28px 10px}
+html.claro{--bg:#f4f4f2;--c:#fff;--c2:#e9e9e6;--t:#17181b;--m:#5f626b;--l:#dcdcd8;--ok:#13804f;--ye:#946200;--r:#c62f2f}
+.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.sem button{padding:0;flex-direction:column;line-height:1.1}.sem i{font-style:normal;font-size:.65rem;color:var(--or);min-height:11px}
+#toast{position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:auto;background:var(--t);color:var(--bg);padding:12px;border-radius:12px;text-align:center;font-weight:700;display:none;z-index:9}
+</style></head><body>
+<header><h1>🎽 Nelevy Personalizados</h1><small id="hoje"></small></header>
+<main id="tela"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+var KEY='estamparia_v1',DB={clientes:[],pedidos:[]},aba='inicio',aviso='';
+try{DB=JSON.parse(localStorage.getItem(KEY))||DB}catch(e){aviso='Não consegui ler os dados salvos.'}
+var ETAPAS=['Orçamento','Aprovado','Produção','Pronto','Entregue'],COR=['#9a9da6','#7fb2ff','#ffc24a','#ff6a2b','#3ecf8e'],TAMS=['P','M','G','GG','XG'];
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function brl(v){return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function dt(s){return s?s.split('-').reverse().join('/'):'sem prazo'}
+function hojeISO(){var d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+var mes,dia;
+function mig(){DB.produtos=DB.produtos||[];DB.log=DB.log||[];DB.cfg=DB.cfg||{};DB.pedidos.forEach(function(p){
+ if(!p.criado){var n=parseInt(String(p.id).slice(0,-4),36);p.criado=n>1e12&&n<4e12?new Date(n).toISOString().slice(0,10):hojeISO()}
+ if(!p.pags)p.pags=p.pago?[{d:p.criado,v:p.pago}]:[];p.itens=p.itens||[];p.tams=p.tams||{}})}
+function tema(){document.documentElement.classList.toggle('claro',!!DB.cfg.claro);document.documentElement.style.fontSize=(DB.cfg.fonte||16)+'px';document.body.style.fontSize='.94rem'}
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none'},2500)}
+function log(m){DB.log.unshift({d:hojeISO(),m:m});DB.log.length=Math.min(DB.log.length,40)}
+function pagar(p,v){v=Math.round(Math.min(v,falta(p))*100)/100;if(!(v>0))return 0;p.pags.push({d:hojeISO(),v:v});p.pago=Math.round((p.pago+v)*100)/100;log(cli(p.cliente).nome+' pagou '+brl(v));return v}
+function soma(a,f){return a.reduce(function(s,x){return s+f(x)},0)}
+function card(t,x){return '<h2>'+t+'</h2><div class="card">'+x+'</div>'}
+function linha(a,b){return '<div class="line" style="padding:5px 0"><span>'+a+'</span><b>'+b+'</b></div>'}
+function btn(a,t,v,c){return '<button type="button" data-a="'+a+'" data-v="'+esc(v||'')+'" class="'+(c||'')+'">'+t+'</button>'}
+function salvar(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){alert('Não foi possível salvar neste navegador. Exporte um backup.')}render()}
+function cli(id){return DB.clientes.find(function(c){return c.id===id})||{nome:'(removido)',tel:''}}
+function falta(p){return Math.max(0,p.valor-p.pago)}
+/* "a receber" só conta pedido que o cliente já aprovou */
+function aReceber(p){return p.etapa>0?falta(p):0}
+function cartao(p){
+  var c=cli(p.cliente),atras=p.prazo&&p.prazo<hojeISO()&&p.etapa<4;
+  return '<div class="card" data-ped="'+esc(p.id)+'"><div class="line"><div><b>'+esc(c.nome)+'</b><div class="m">'+esc(p.desc)+' · '+p.qtd+' peças</div></div><span class="tag" style="color:'+COR[p.etapa]+'">'+ETAPAS[p.etapa]+'</span></div>'+
+  '<div class="line" style="margin-top:8px"><span class="m" style="'+(atras?'color:var(--r)':'')+'">📅 '+dt(p.prazo)+(atras?' · atrasado':'')+'</span><span>'+brl(p.valor)+(falta(p)?' <span class="m">falta '+brl(falta(p))+'</span>':' ✅')+'</span></div>'+
+  '<div class="bar"><i style="width:'+(p.valor?Math.min(100,p.pago/p.valor*100):0)+'%"></i></div></div>';
+}
+function lista(a){return a.length?a.map(cartao).join(''):'<div class="card vazio">Nenhum pedido aqui.</div>'}
+function porPrazo(a,b){return (a.prazo||'9')<(b.prazo||'9')?-1:1}
+var filtro=-1;
+function render(){
+  $('hoje').textContent=aviso||new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  var h='',P=DB.pedidos,abertos=P.filter(function(p){return p.etapa<4}).sort(porPrazo);
+  if(aba==='inicio'){
+    var tot=function(f){return soma(P,f)},dev=DB.clientes.map(function(c){return [c,soma(P.filter(function(p){return p.cliente===c.id}),aReceber)]}).filter(function(x){return x[1]}).sort(function(a,b){return b[1]-a[1]}).slice(0,3),atr=abertos.filter(function(p){return p.prazo&&p.prazo<hojeISO()}).length;
+    h='<div class="kpis"><div class="card"><span>A receber</span><b style="color:var(--ye)">'+brl(tot(aReceber))+'</b></div><div class="card"><span>Recebido</span><b style="color:var(--ok)">'+brl(tot(function(p){return p.pago}))+'</b></div><div class="card"><span>Na produção</span><b>'+P.filter(function(p){return p.etapa===2}).length+'</b></div><div class="card"><span>Orçamentos abertos</span><b>'+P.filter(function(p){return p.etapa===0}).length+'</b></div></div>'+
+    '<div class="row"><button class="pri full" data-a="novoPedido">+ Novo pedido</button></div><h2>Próximas entregas</h2>'+lista(abertos.slice(0,5));
+    if(atr)h='<div class="card" style="color:var(--r)">⚠️ '+atr+' pedido(s) atrasado(s)</div>'+h;
+    if(P.length&&Date.now()-(DB.cfg.backup||0)>6048e5)h='<div class="card line"><span>Faz mais de 7 dias sem backup.</span>'+btn('exportar','Exportar')+'</div>'+h;
+    if(dev.length)h+=card('Quem mais deve',dev.map(function(x){return linha(esc(x[0].nome),brl(x[1]))}).join(''));
+    if(DB.log.length)h+=card('Atividade recente',DB.log.slice(0,5).map(function(l){return '<div class="m">'+dt(l.d)+' · '+esc(l.m)+'</div>'}).join(''));
+  }else if(aba==='pedidos'){
+    h='<div class="row" style="margin-bottom:10px">'+['Todos'].concat(ETAPAS).map(function(e,i){return '<button data-f="'+(i-1)+'" class="'+(filtro===i-1?'pri':'')+'">'+e+'</button>'}).join('')+'</div><button class="pri full" data-a="novoPedido" style="margin-bottom:10px">+ Novo pedido</button>'+lista(P.filter(function(p){return filtro<0||p.etapa===filtro}).sort(porPrazo));
+  }else if(aba==='clientes'){
+    h='<button class="pri full" data-a="novoCliente" style="margin-bottom:10px">+ Novo cliente</button>'+(DB.clientes.length?DB.clientes.slice().sort(function(a,b){return a.nome.localeCompare(b.nome)}).map(function(c){var m=P.filter(function(p){return p.cliente===c.id}),d=m.reduce(function(s,p){return s+aReceber(p)},0);return '<div class="card line" data-cli="'+esc(c.id)+'"><div><b>'+esc(c.nome)+'</b><div class="m">'+esc(c.tel)+' · '+m.length+' pedido(s)</div></div><span style="color:'+(d?'var(--ye)':'var(--ok)')+'">'+(d?brl(d):'em dia')+'</span></div>'}).join(''):'<div class="card vazio">Nenhum cliente ainda.</div>');
+  }else if(aba==='agenda'){
+    mes=mes||hojeISO().slice(0,7);var y=+mes.slice(0,4),m=+mes.slice(5)-1,ini=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
+    h='<div class="line" style="margin-bottom:8px">'+btn('mes','‹','-1')+'<b>'+new Date(y,m).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})+'</b>'+btn('mes','›','1')+'</div><div class="sem">'+['D','S','T','Q','Q','S','S'].map(function(x){return '<span class="m">'+x+'</span>'}).join('')+'<span></span>'.repeat(ini);
+    for(var i=1;i<=n;i++){var k=mes+'-'+String(i).padStart(2,'0'),q=P.filter(function(p){return p.prazo===k}).length;h+=btn('dia',i+'<i>'+(q?'●'+q:'')+'</i>',k,k===dia?'pri':'')}
+    h+='</div><h2>'+(dia?'Entregas em '+dt(dia):'Entregas do mês')+'</h2>'+lista(P.filter(function(p){return dia?p.prazo===dia:p.prazo.indexOf(mes)===0}).sort(porPrazo));
+  }else{
+    var hm=hojeISO().slice(0,7),vend=P.filter(function(p){return p.etapa>0&&p.criado.indexOf(hm)===0}),total=soma(vend,function(p){return p.valor});
+    var rec=function(k){return soma(P,function(p){return soma(p.pags,function(g){return g.d.indexOf(k)===0?g.v:0})})};
+    var meses=[5,4,3,2,1,0].map(function(i){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return [k,rec(k)]}),max=Math.max.apply(0,meses.map(function(x){return x[1]}))||1,top={};
+    P.forEach(function(p){if(p.etapa)p.itens.forEach(function(i){top[i.nome]=(top[i.nome]||0)+i.q})});
+    h=card('Este mês',linha('Vendido',brl(total))+linha('Recebido',brl(rec(hm)))+linha('Ticket médio',brl(vend.length?total/vend.length:0))+linha('Peças',soma(vend,function(p){return p.qtd})))+
+    card('Recebido por mês',meses.map(function(x){return linha(x[0].split('-').reverse().join('/'),brl(x[1]))+'<div class="bar"><i style="width:'+x[1]/max*100+'%"></i></div>'}).join(''))+
+    card('Mais vendidos',Object.keys(top).sort(function(a,b){return top[b]-top[a]}).slice(0,5).map(function(k){return linha(esc(k),top[k]+' un.')}).join('')||'<span class="m">Use itens do catálogo nos pedidos.</span>')+
+    card('Catálogo de preços',DB.produtos.map(function(x){return '<div class="line" style="padding:4px 0"><span>'+esc(x.nome)+'<br><span class="m">'+brl(x.preco)+'</span></span>'+btn('delProd','Remover',x.id)+'</div>'}).join('')+'<label>Produto</label><input id="pn" placeholder="Camisa algodão com estampa"><label>Preço unitário (R$)</label><input id="pv" type="number" min="0" step="0.01"><div class="row">'+btn('addProd','Adicionar','','pri')+(DB.produtos.length?btn('tabela','Compartilhar tabela'):'')+'</div>')+
+    card('Aparência','<div class="row">'+btn('claro',DB.cfg.claro?'Tema escuro':'Tema claro')+btn('fonte','Tamanho da letra')+'</div>')+
+    '<div class="card"><b>Backup</b><p class="m">Os dados ficam só neste aparelho. Exporte toda semana.</p><div class="row"><button class="pri" data-a="exportar">Exportar</button><button data-a="importar">Restaurar</button></div><input type="file" id="arq" accept="application/json" hidden></div>';
+  }
+  $('tela').innerHTML=h;
+  $('nav').innerHTML=[['inicio','🏠','Início'],['pedidos','📋','Pedidos'],['agenda','📅','Agenda'],['clientes','👥','Clientes'],['ajustes','☰','Mais']].map(function(n){return '<button data-aba="'+n[0]+'" class="'+(aba===n[0]?'on':'')+'"><span>'+n[1]+'</span>'+n[2]+'</button>'}).join('');
+}
+function abrir(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
+function formCliente(c){
+  c=c||{id:'',nome:'',tel:''};
+  abrir('<form id="fc" data-id="'+esc(c.id)+'"><b>'+(c.id?'Editar':'Novo')+' cliente</b><label>Nome</label><input name="nome" required value="'+esc(c.nome)+'"><label>WhatsApp com DDD</label><input name="tel" inputmode="tel" value="'+esc(c.tel)+'"><div class="row"><button class="pri">Salvar</button><button type="button" data-a="fechar">Cancelar</button></div></form>');
+}
+function formPedido(p){
+  if(!DB.clientes.length){formCliente();return}
+  p=p||{id:'',cliente:'',desc:'',tams:{},qtd:0,valor:'',pago:0,prazo:'',etapa:0,obs:'',itens:[],pags:[]};
+  abrir('<form id="fp" data-id="'+esc(p.id)+'"><b>'+(p.id?'Pedido':'Novo pedido')+'</b><label>Cliente</label><select name="cliente" required><option value="">Escolha…</option>'+DB.clientes.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===p.cliente?' selected':'')+'>'+esc(c.nome)+'</option>'}).join('')+'</select>'+
+  (DB.produtos.length?'<label>Adicionar do catálogo</label><select id="ip">'+DB.produtos.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.nome)+' · '+brl(x.preco)+'</option>'}).join('')+'</select><div class="row"><input id="iq" type="number" min="1" value="1" aria-label="Quantidade" style="width:90px">'+btn('addItem','Adicionar item')+'</div><div id="itens"></div>':'')+
+  '<label>O que é</label><input name="desc" required placeholder="Abadá laranja, frente e costas" value="'+esc(p.desc)+'"><label>Tamanhos</label><div class="tam">'+TAMS.map(function(t){return '<div>'+t+'<input type="number" min="0" name="t_'+t+'" value="'+(p.tams[t]||'')+'"></div>'}).join('')+'</div>'+
+  '<label>Quantidade total (se não separar por tamanho)</label><input type="number" min="0" name="qtd" value="'+(p.qtd||'')+'"><label>Valor total (R$)</label><input type="number" min="0" step="0.01" name="valor" required value="'+p.valor+'">'+(p.id?'<label>Pagamentos (falta '+brl(falta(p))+')</label>'+p.pags.map(function(g){return linha(dt(g.d),brl(g.v))}).join('')+(falta(p)?'<div class="row"><input id="vp" type="number" min="0" step="0.01" placeholder="Valor recebido" style="width:150px">'+btn('pagar','Receber')+btn('quitar','Quitar')+'</div>':''):'<label>Sinal pago (R$)</label><input type="number" min="0" step="0.01" name="pago">')+'<label>Prazo de entrega</label><input type="date" name="prazo" value="'+esc(p.prazo)+'"><label>Etapa</label><select name="etapa">'+ETAPAS.map(function(e,i){return '<option value="'+i+'"'+(i===p.etapa?' selected':'')+'>'+e+'</option>'}).join('')+'</select><label>Observações</label><textarea name="obs">'+esc(p.obs)+'</textarea>'+
+  '<div class="row"><button class="pri">Salvar</button>'+(p.id?'<button type="button" data-a="zap">WhatsApp</button><button type="button" data-a="apagar" style="color:var(--r)">Excluir</button>':'')+(p.id?btn('repetir','Repetir'):'')+'<button type="button" data-a="fechar">Fechar</button></div></form>');
+  itens=p.itens.map(function(i){return Object.assign({},i)});verItens();
+}
+var itens=[];
+function verItens(){var e=$('itens');if(e)e.innerHTML=itens.map(function(i,n){return '<div class="line" style="margin-top:6px"><span>'+i.q+'× '+esc(i.nome)+'</span>'+btn('delItem','Tirar',String(n))+'</div>'}).join('')}
+function somaItens(){var f=$('fp');f.valor.value=soma(itens,function(i){return i.q*i.preco}).toFixed(2);f.qtd.value=soma(itens,function(i){return i.q});f.desc.value=itens.map(function(i){return i.q+'× '+i.nome}).join(', ');verItens()}
+function ficha(id){var c=cli(id),P=DB.pedidos.filter(function(p){return p.cliente===id}),d=soma(P,aReceber);
+  abrir('<b>'+esc(c.nome)+'</b><div class="m">'+esc(c.tel)+'</div>'+linha('Em aberto',brl(d))+linha('Já pagou',brl(soma(P,function(p){return p.pago})))+'<div class="row">'+btn('extrato','Extrato em imagem',id,'pri')+btn('cobrar','Cobrar no WhatsApp',id)+(d?btn('quitaTudo','Quitar tudo',id):'')+btn('editCli','Editar',id)+(P.length?'':btn('delCli','Excluir',id))+btn('fechar','Fechar')+'</div><h2>Pedidos</h2>'+lista(P));}
+function zap(tel,txt){var n=tel.replace(/\D/g,'');if(n.length<10){alert('Cadastre o WhatsApp do cliente.');return}if(n.length<=11)n='55'+n;window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank','noopener')}
+function imagem(titulo,linhas,rodape,nome){var v=document.createElement('canvas'),x=v.getContext('2d');v.width=1080;v.height=330+linhas.length*70;
+  x.fillStyle='#0f1013';x.fillRect(0,0,1080,v.height);x.fillStyle='#ff6a2b';x.fillRect(0,0,1080,14);x.font='bold 52px system-ui';x.fillText('Nelevy Personalizados',60,100);
+  x.fillStyle='#f1f1ee';x.font='36px system-ui';x.fillText(titulo,60,165,960);
+  linhas.forEach(function(l,i){var y=250+i*70;x.textAlign='left';x.fillText(l[0],60,y,680);x.textAlign='right';x.fillText(l[1],1020,y,260)});
+  x.textAlign='left';x.font='bold 42px system-ui';x.fillText(rodape,60,v.height-40,960);
+  v.toBlob(function(b){var f=new File([b],nome+'.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(){});else baixar(b,f.name)})}
+function baixar(b,nome){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;a.click()}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-a]');if(!t)return;var a=t.dataset.a,v=t.dataset.v,id=$('fp')&&$('fp').dataset.id,p=DB.pedidos.find(function(x){return x.id===id});
+  var abertos=DB.pedidos.filter(function(x){return x.cliente===v&&aReceber(x)}),d=soma(abertos,falta),c=cli(v);
+  if(a==='mes'){var m=new Date(+mes.slice(0,4),+mes.slice(5)-1+ +v,1);mes=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0');dia='';render()}
+  else if(a==='dia'){dia=dia===v?'':v;render()}
+  else if(a==='addProd'){var n=$('pn').value.trim(),pr=+$('pv').value;if(!n||!(pr>0)){toast('Informe produto e preço');return}DB.produtos.push({id:uid(),nome:n,preco:pr});salvar();toast('Produto adicionado')}
+  else if(a==='delProd'){if(confirm('Remover do catálogo?')){DB.produtos=DB.produtos.filter(function(x){return x.id!==v});salvar()}}
+  else if(a==='tabela')imagem('Tabela de preços',DB.produtos.map(function(x){return [x.nome,brl(x.preco)]}),'Faça seu pedido!','tabela-nelevy');
+  else if(a==='claro'){DB.cfg.claro=!DB.cfg.claro;tema();salvar()}
+  else if(a==='fonte'){DB.cfg.fonte={16:18,18:20,20:16}[DB.cfg.fonte||16];tema();salvar()}
+  else if(a==='addItem'){var x=DB.produtos.find(function(y){return y.id===$('ip').value}),q=Math.floor(+$('iq').value);if(x&&q>0){itens.push({nome:x.nome,preco:x.preco,q:q});somaItens()}}
+  else if(a==='delItem'){itens.splice(+v,1);somaItens()}
+  else if(a==='pagar'||a==='quitar'){var g=pagar(p,a==='quitar'?falta(p):+$('vp').value);if(g){salvar();formPedido(p);toast('Recebido '+brl(g)+' (outras edições não salvas foram descartadas)')}}
+  else if(a==='repetir'){formPedido(Object.assign({},p,{id:'',etapa:0,prazo:'',pago:0,pags:[]}))}
+  else if(a==='editCli')formCliente(c);
+  else if(a==='delCli'){if(confirm('Excluir cliente?')){DB.clientes=DB.clientes.filter(function(x){return x.id!==v});$('dlg').close();salvar()}}
+  else if(a==='quitaTudo'){if(confirm('Registrar pagamento de '+brl(d)+'?')){abertos.forEach(function(x){pagar(x,falta(x))});salvar();ficha(v)}}
+  else if(a==='extrato')imagem('Extrato de '+c.nome+' · '+dt(hojeISO()),abertos.map(function(x){return [x.desc,brl(falta(x))]}),'Total em aberto: '+brl(d),'extrato-nelevy');
+  else if(a==='cobrar'){if(!d){toast('Cliente está em dia');return}zap(c.tel,'Olá, '+c.nome+'! Aqui é da Nelevy Personalizados.\n'+abertos.map(function(x){return '• '+x.desc+': '+brl(falta(x))}).join('\n')+'\nTotal em aberto: '+brl(d))}
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();var f=e.target,d=Object.fromEntries(new FormData(f)),id=f.dataset.id;
+  if(f.id==='fc'){var c={id:id||uid(),nome:d.nome.trim(),tel:d.tel.trim()};if(!c.nome)return;var i=DB.clientes.findIndex(function(x){return x.id===c.id});i<0?DB.clientes.push(c):DB.clientes[i]=c}
+  else{var tams={},s=0;TAMS.forEach(function(t){var n=+d['t_'+t]||0;if(n){tams[t]=n;s+=n}});
+    var p={id:id||uid(),cliente:d.cliente,desc:d.desc,tams:tams,qtd:s||+d.qtd||0,valor:+d.valor||0,pago:0,prazo:d.prazo,etapa:+d.etapa,obs:d.obs};
+    var j=DB.pedidos.findIndex(function(x){return x.id===p.id}),o=DB.pedidos[j];
+    p.itens=itens;p.criado=o?o.criado:hojeISO();p.pags=o?o.pags:[];p.pago=o?o.pago:0;if(!o){pagar(p,+d.pago||0);log('Novo pedido de '+cli(p.cliente).nome)}else if(o.etapa!==p.etapa)log(cli(p.cliente).nome+': '+ETAPAS[p.etapa]);j<0?DB.pedidos.push(p):DB.pedidos[j]=p}
+  $('dlg').close();salvar();toast('Salvo');
+});
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-a],[data-aba],[data-f],[data-ped],[data-cli]');if(!t)return;var d=t.dataset;
+  if(d.aba){aba=d.aba;render()}else if(d.f!==undefined){filtro=+d.f;render()}
+  else if(d.ped)formPedido(DB.pedidos.find(function(p){return p.id===d.ped}));
+  else if(d.cli)ficha(d.cli);
+  else if(d.a==='novoCliente')formCliente();else if(d.a==='novoPedido')formPedido();else if(d.a==='fechar')$('dlg').close();
+  else if(d.a==='apagar'){if(confirm('Excluir este pedido?')){var id=$('fp').dataset.id;DB.pedidos=DB.pedidos.filter(function(p){return p.id!==id});$('dlg').close();salvar()}}
+  else if(d.a==='zap'){var p=DB.pedidos.find(function(x){return x.id===$('fp').dataset.id}),c=cli(p.cliente),n=c.tel.replace(/\D/g,'');if(n.length<10){alert('Cadastre o WhatsApp do cliente.');return}if(n.length<=11)n='55'+n;
+    window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+c.nome+'! Seu pedido: '+p.desc+' ('+p.qtd+' peças)\nSituação: '+ETAPAS[p.etapa]+'\nPrazo: '+dt(p.prazo)+'\nTotal: '+brl(p.valor)+' · Pago: '+brl(p.pago)+' · Falta: '+brl(falta(p))),'_blank','noopener')}
+  else if(d.a==='exportar'){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}));a.download='backup-nelevy-'+hojeISO()+'.json';a.click();DB.cfg.backup=Date.now();salvar()}
+  else if(d.a==='importar')$('arq').click();
+});
+document.addEventListener('change',function(e){
+  if(e.target.id!=='arq'||!e.target.files[0])return;
+  e.target.files[0].text().then(function(x){var j=JSON.parse(x);if(!Array.isArray(j.clientes)||!Array.isArray(j.pedidos))throw 0;j.pedidos.forEach(function(p){p.qtd=+p.qtd||0;p.valor=+p.valor||0;p.pago=+p.pago||0;p.etapa=Math.min(4,Math.max(0,p.etapa|0));p.tams=p.tams||{}});if(confirm('Substituir os dados atuais pelos do backup?')){DB=j;mig();tema();salvar()}}).catch(function(){alert('Arquivo inválido.')});
+});
+mig();tema();render();
+</script></body></html>
