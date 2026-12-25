@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1013"><title>Gestão da Estamparia</title>
+<style>
+:root{--bg:#0f1013;--c:#191b20;--c2:#22252c;--t:#f1f1ee;--m:#9a9da6;--or:#ff6a2b;--ok:#3ecf8e;--ye:#ffc24a;--r:#ff6b6b;--l:#2c3038}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:90px}
+header{padding:18px 16px 10px;max-width:720px;margin:auto}h1{font-size:1.35rem;margin:0}header small{color:var(--m)}
+main{max-width:720px;margin:auto;padding:0 14px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:14px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpis .card{margin:0}.kpis b{display:block;font-size:1.4rem}.kpis span,.m{color:var(--m);font-size:.83rem}
+h2{font-size:.95rem;margin:18px 2px 8px}
+.line{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tag{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--c2);white-space:nowrap}
+button,.b{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;padding:9px 14px;background:var(--c2);color:var(--t);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.pri{background:var(--or);color:#160a04}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.full{width:100%}
+input,select,textarea{width:100%;font:inherit;background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;padding:10px 12px;min-height:44px}
+label{display:block;color:var(--m);font-size:.82rem;margin:10px 0 4px}
+.tam{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--c);border-top:1px solid var(--l);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;color:var(--m);flex-direction:column;font-size:.75rem}nav button.on{color:var(--or);background:var(--c2)}
+dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(560px,94vw);max-height:90vh;padding:16px}dialog::backdrop{background:#000b}
+.bar{height:6px;border-radius:9px;background:var(--c2);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.vazio{text-align:center;color:var(--m);padding:28px 10px}
+</style></head><body>
+<header><h1>🎽 Gestão da Estamparia</h1><small id="hoje"></small></header>
+<main id="tela"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<script>
+var KEY='estamparia_v1',DB={clientes:[],pedidos:[]},aba='inicio',aviso='';
+try{DB=JSON.parse(localStorage.getItem(KEY))||DB}catch(e){aviso='Não consegui ler os dados salvos.'}
+var ETAPAS=['Orçamento','Aprovado','Produção','Pronto','Entregue'],COR=['#9a9da6','#7fb2ff','#ffc24a','#ff6a2b','#3ecf8e'],TAMS=['P','M','G','GG','XG'];
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function brl(v){return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function dt(s){return s?s.split('-').reverse().join('/'):'sem prazo'}
+function hojeISO(){var d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function salvar(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){alert('Não foi possível salvar neste navegador. Exporte um backup.')}render()}
+function cli(id){return DB.clientes.find(function(c){return c.id===id})||{nome:'(removido)',tel:''}}
+function falta(p){return Math.max(0,p.valor-p.pago)}
+/* "a receber" só conta pedido que o cliente já aprovou */
+function aReceber(p){return p.etapa>0?falta(p):0}
+function cartao(p){
+  var c=cli(p.cliente),atras=p.prazo&&p.prazo<hojeISO()&&p.etapa<4;
+  return '<div class="card" data-ped="'+esc(p.id)+'"><div class="line"><div><b>'+esc(c.nome)+'</b><div class="m">'+esc(p.desc)+' · '+p.qtd+' peças</div></div><span class="tag" style="color:'+COR[p.etapa]+'">'+ETAPAS[p.etapa]+'</span></div>'+
+  '<div class="line" style="margin-top:8px"><span class="m" style="'+(atras?'color:var(--r)':'')+'">📅 '+dt(p.prazo)+(atras?' · atrasado':'')+'</span><span>'+brl(p.valor)+(falta(p)?' <span class="m">falta '+brl(falta(p))+'</span>':' ✅')+'</span></div>'+
+  '<div class="bar"><i style="width:'+(p.valor?Math.min(100,p.pago/p.valor*100):0)+'%"></i></div></div>';
+}
+function lista(a){return a.length?a.map(cartao).join(''):'<div class="card vazio">Nenhum pedido aqui.</div>'}
+function porPrazo(a,b){return (a.prazo||'9')<(b.prazo||'9')?-1:1}
+var filtro=-1;
+function render(){
+  $('hoje').textContent=aviso||new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  var h='',P=DB.pedidos,abertos=P.filter(function(p){return p.etapa<4}).sort(porPrazo);
+  if(aba==='inicio'){
+    var soma=function(f){return P.reduce(function(s,p){return s+f(p)},0)};
+    h='<div class="kpis"><div class="card"><span>A receber</span><b style="color:var(--ye)">'+brl(soma(aReceber))+'</b></div><div class="card"><span>Recebido</span><b style="color:var(--ok)">'+brl(soma(function(p){return p.pago}))+'</b></div><div class="card"><span>Na produção</span><b>'+P.filter(function(p){return p.etapa===2}).length+'</b></div><div class="card"><span>Orçamentos abertos</span><b>'+P.filter(function(p){return p.etapa===0}).length+'</b></div></div>'+
+    '<div class="row"><button class="pri full" data-a="novoPedido">+ Novo pedido</button></div><h2>Próximas entregas</h2>'+lista(abertos.slice(0,6));
+  }else if(aba==='pedidos'){
+    h='<div class="row" style="margin-bottom:10px">'+['Todos'].concat(ETAPAS).map(function(e,i){return '<button data-f="'+(i-1)+'" class="'+(filtro===i-1?'pri':'')+'">'+e+'</button>'}).join('')+'</div><button class="pri full" data-a="novoPedido" style="margin-bottom:10px">+ Novo pedido</button>'+lista(P.filter(function(p){return filtro<0||p.etapa===filtro}).sort(porPrazo));
+  }else if(aba==='clientes'){
+    h='<button class="pri full" data-a="novoCliente" style="margin-bottom:10px">+ Novo cliente</button>'+(DB.clientes.length?DB.clientes.slice().sort(function(a,b){return a.nome.localeCompare(b.nome)}).map(function(c){var m=P.filter(function(p){return p.cliente===c.id}),d=m.reduce(function(s,p){return s+aReceber(p)},0);return '<div class="card line" data-cli="'+esc(c.id)+'"><div><b>'+esc(c.nome)+'</b><div class="m">'+esc(c.tel)+' · '+m.length+' pedido(s)</div></div><span style="color:'+(d?'var(--ye)':'var(--ok)')+'">'+(d?brl(d):'em dia')+'</span></div>'}).join(''):'<div class="card vazio">Nenhum cliente ainda.</div>');
+  }else{
+    h='<div class="card"><b>Backup</b><p class="m">Os dados ficam só neste aparelho. Exporte toda semana.</p><div class="row"><button class="pri" data-a="exportar">Exportar</button><button data-a="importar">Restaurar</button></div><input type="file" id="arq" accept="application/json" hidden></div>';
+  }
+  $('tela').innerHTML=h;
+  $('nav').innerHTML=[['inicio','🏠','Início'],['pedidos','📋','Pedidos'],['clientes','👥','Clientes'],['ajustes','⚙️','Backup']].map(function(n){return '<button data-aba="'+n[0]+'" class="'+(aba===n[0]?'on':'')+'"><span>'+n[1]+'</span>'+n[2]+'</button>'}).join('');
+}
+function abrir(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
+function formCliente(c){
+  c=c||{id:'',nome:'',tel:''};
+  abrir('<form id="fc" data-id="'+esc(c.id)+'"><b>'+(c.id?'Editar':'Novo')+' cliente</b><label>Nome</label><input name="nome" required value="'+esc(c.nome)+'"><label>WhatsApp com DDD</label><input name="tel" inputmode="tel" value="'+esc(c.tel)+'"><div class="row"><button class="pri">Salvar</button><button type="button" data-a="fechar">Cancelar</button></div></form>');
+}
+function formPedido(p){
+  if(!DB.clientes.length){formCliente();return}
+  p=p||{id:'',cliente:'',desc:'',tams:{},qtd:0,valor:'',pago:0,prazo:'',etapa:0,obs:''};
+  abrir('<form id="fp" data-id="'+esc(p.id)+'"><b>'+(p.id?'Pedido':'Novo pedido')+'</b><label>Cliente</label><select name="cliente" required><option value="">Escolha…</option>'+DB.clientes.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===p.cliente?' selected':'')+'>'+esc(c.nome)+'</option>'}).join('')+'</select>'+
+  '<label>O que é</label><input name="desc" required placeholder="Abadá laranja, frente e costas" value="'+esc(p.desc)+'"><label>Tamanhos</label><div class="tam">'+TAMS.map(function(t){return '<div>'+t+'<input type="number" min="0" name="t_'+t+'" value="'+(p.tams[t]||'')+'"></div>'}).join('')+'</div>'+
+  '<label>Quantidade total (se não separar por tamanho)</label><input type="number" min="0" name="qtd" value="'+(p.qtd||'')+'"><label>Valor total (R$)</label><input type="number" min="0" step="0.01" name="valor" required value="'+p.valor+'"><label>Já pago (R$)</label><input type="number" min="0" step="0.01" name="pago" value="'+(p.pago||'')+'"><label>Prazo de entrega</label><input type="date" name="prazo" value="'+esc(p.prazo)+'"><label>Etapa</label><select name="etapa">'+ETAPAS.map(function(e,i){return '<option value="'+i+'"'+(i===p.etapa?' selected':'')+'>'+e+'</option>'}).join('')+'</select><label>Observações</label><textarea name="obs">'+esc(p.obs)+'</textarea>'+
+  '<div class="row"><button class="pri">Salvar</button>'+(p.id?'<button type="button" data-a="zap">WhatsApp</button><button type="button" data-a="apagar" style="color:var(--r)">Excluir</button>':'')+'<button type="button" data-a="fechar">Fechar</button></div></form>');
+}
+document.addEventListener('submit',function(e){
+  e.preventDefault();var f=e.target,d=Object.fromEntries(new FormData(f)),id=f.dataset.id;
+  if(f.id==='fc'){var c={id:id||uid(),nome:d.nome.trim(),tel:d.tel.trim()};if(!c.nome)return;var i=DB.clientes.findIndex(function(x){return x.id===c.id});i<0?DB.clientes.push(c):DB.clientes[i]=c}
+  else{var tams={},s=0;TAMS.forEach(function(t){var n=+d['t_'+t]||0;if(n){tams[t]=n;s+=n}});
+    var p={id:id||uid(),cliente:d.cliente,desc:d.desc,tams:tams,qtd:s||+d.qtd||0,valor:+d.valor||0,pago:+d.pago||0,prazo:d.prazo,etapa:+d.etapa,obs:d.obs};
+    var j=DB.pedidos.findIndex(function(x){return x.id===p.id});j<0?DB.pedidos.push(p):DB.pedidos[j]=p}
+  $('dlg').close();salvar();
+});
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-a],[data-aba],[data-f],[data-ped],[data-cli]');if(!t)return;var d=t.dataset;
+  if(d.aba){aba=d.aba;render()}else if(d.f!==undefined){filtro=+d.f;render()}
+  else if(d.ped)formPedido(DB.pedidos.find(function(p){return p.id===d.ped}));
+  else if(d.cli)formCliente(cli(d.cli));
+  else if(d.a==='novoCliente')formCliente();else if(d.a==='novoPedido')formPedido();else if(d.a==='fechar')$('dlg').close();
+  else if(d.a==='apagar'){if(confirm('Excluir este pedido?')){var id=$('fp').dataset.id;DB.pedidos=DB.pedidos.filter(function(p){return p.id!==id});$('dlg').close();salvar()}}
+  else if(d.a==='zap'){var p=DB.pedidos.find(function(x){return x.id===$('fp').dataset.id}),c=cli(p.cliente),n=c.tel.replace(/\D/g,'');if(n.length<10){alert('Cadastre o WhatsApp do cliente.');return}if(n.length<=11)n='55'+n;
+    window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+c.nome+'! Seu pedido: '+p.desc+' ('+p.qtd+' peças)\nSituação: '+ETAPAS[p.etapa]+'\nPrazo: '+dt(p.prazo)+'\nTotal: '+brl(p.valor)+' · Pago: '+brl(p.pago)+' · Falta: '+brl(falta(p))),'_blank','noopener')}
+  else if(d.a==='exportar'){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}));a.download='backup-estamparia-'+hojeISO()+'.json';a.click()}
+  else if(d.a==='importar')$('arq').click();
+});
+document.addEventListener('change',function(e){
+  if(e.target.id!=='arq'||!e.target.files[0])return;
+  e.target.files[0].text().then(function(x){var j=JSON.parse(x);if(!Array.isArray(j.clientes)||!Array.isArray(j.pedidos))throw 0;j.pedidos.forEach(function(p){p.qtd=+p.qtd||0;p.valor=+p.valor||0;p.pago=+p.pago||0;p.etapa=Math.min(4,Math.max(0,p.etapa|0));p.tams=p.tams||{}});if(confirm('Substituir os dados atuais pelos do backup?')){DB=j;salvar()}}).catch(function(){alert('Arquivo inválido.')});
+});
+render();
+</script></body></html>
